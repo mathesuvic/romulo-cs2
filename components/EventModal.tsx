@@ -32,6 +32,8 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
   const participants = event.participants || []
   const dateObj = new Date(event.date + 'T00:00:00')
   const isCancelled = event.status === 'cancelled'
+  const isRejected = event.status === 'rejected'
+  const isNegative = isCancelled || isRejected
 
   async function handleJoin() {
     if (!joinForm.name || !joinForm.phone) return
@@ -47,7 +49,6 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
     setTimeout(() => onRefresh(), 2000)
   }
 
-  // Horário: "19:00 - 21:00 · 2h" ou "19:00 · 1h"
   const timeDisplay = event.end_time
     ? `${event.time.substring(0,5)} - ${event.end_time.substring(0,5)}`
     : event.time.substring(0,5)
@@ -56,19 +57,22 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className={`border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden
-        ${isCancelled ? 'bg-[#1a1010] border-red-900/50' : 'bg-[#1c1c1c] border-gray-700/50'}
+        ${isNegative ? 'bg-[#1a1010] border-red-900/50' : 'bg-[#1c1c1c] border-gray-700/50'}
       `}>
 
-        {/* HEADER COLORIDO */}
+        {/* HEADER */}
         <div className={`p-5 border-b
           ${isCancelled
             ? 'bg-gradient-to-r from-red-500/15 to-transparent border-red-900/40'
-            : event.type === 'available'
-              ? 'bg-gradient-to-r from-orange-500/10 to-transparent border-gray-700/50'
-              : 'bg-gradient-to-r from-blue-500/10 to-transparent border-gray-700/50'}
+            : isRejected
+              ? 'bg-gradient-to-r from-red-500/10 to-transparent border-red-900/40'
+              : event.type === 'available'
+                ? 'bg-gradient-to-r from-orange-500/10 to-transparent border-gray-700/50'
+                : 'bg-gradient-to-r from-blue-500/10 to-transparent border-gray-700/50'}
         `}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1">
+
               {/* BADGES */}
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium border
@@ -80,20 +84,22 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
                 </span>
                 <span className={`text-xs px-2 py-0.5 rounded-full border
                   ${event.status === 'confirmed' ? 'bg-green-500/20 text-green-400 border-green-500/30' :
-                    event.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30' :
+                    event.status === 'pending'   ? 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30' :
                     event.status === 'cancelled' ? 'bg-red-500/20 text-red-400 border-red-500/30' :
-                    'bg-gray-500/20 text-gray-400 border-gray-500/30'}
+                                                   'bg-gray-500/20 text-gray-400 border-gray-500/30'}
                 `}>
                   {event.status === 'confirmed' ? '✅ Confirmado' :
-                   event.status === 'pending' ? '⏳ Aguardando Rômulo' :
+                   event.status === 'pending'   ? '⏳ Aguardando Rômulo' :
                    event.status === 'cancelled' ? '🚫 Cancelado' : '❌ Rejeitado'}
                 </span>
               </div>
 
-              <h2 className={`text-xl font-bold mb-2 ${isCancelled ? 'text-gray-400 line-through' : 'text-white'}`}>
+              {/* TÍTULO */}
+              <h2 className={`text-xl font-bold mb-2 ${isNegative ? 'text-gray-400 line-through' : 'text-white'}`}>
                 {event.title}
               </h2>
 
+              {/* INFOS */}
               <div className="space-y-1 text-sm text-gray-400">
                 <p>📅 {WEEKDAYS[dateObj.getDay()]}, {dateObj.getDate()} de {MONTHS[dateObj.getMonth()]} de {dateObj.getFullYear()}</p>
                 <p>🕐 {timeDisplay}{durationText ? ` · ${durationText}` : ''}</p>
@@ -112,15 +118,48 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
 
         <div className="p-5 space-y-4 max-h-[50vh] overflow-y-auto">
 
-          {/* CANCELADO */}
+          {/* ===== CANCELADO ===== */}
           {isCancelled && (
-            <div className="text-center py-3 border border-red-500/30 bg-red-500/10 rounded-xl">
-              <p className="text-red-400 text-sm font-medium">🚫 Este evento foi cancelado pelo Rômulo</p>
+            <div className="space-y-3">
+              <div className="text-center py-3 border border-red-500/30 bg-red-500/10 rounded-xl">
+                <p className="text-red-400 text-sm font-medium">🚫 Este evento foi cancelado pelo Rômulo</p>
+              </div>
+              {event.cancel_reason && (
+                <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3">
+                  <span className="text-red-400 text-lg mt-0.5">💬</span>
+                  <div>
+                    <p className="text-xs text-red-400/70 font-semibold uppercase tracking-wider mb-1">
+                      Motivo informado pelo Rômulo
+                    </p>
+                    <p className="text-sm text-red-200 leading-relaxed">{event.cancel_reason}</p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {/* PARTICIPANTES */}
-          {!isCancelled && (
+          {/* ===== REJEITADO ===== */}
+          {isRejected && (
+            <div className="space-y-3">
+              <div className="text-center py-3 border border-red-500/30 bg-red-500/10 rounded-xl">
+                <p className="text-red-400 text-sm font-medium">❌ Rômulo não pode nesse horário</p>
+              </div>
+              {event.cancel_reason && (
+                <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3">
+                  <span className="text-red-400 text-lg mt-0.5">💬</span>
+                  <div>
+                    <p className="text-xs text-red-400/70 font-semibold uppercase tracking-wider mb-1">
+                      Motivo informado pelo Rômulo
+                    </p>
+                    <p className="text-sm text-red-200 leading-relaxed">{event.cancel_reason}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ===== PARTICIPANTES (só quando não negativo) ===== */}
+          {!isNegative && (
             <div>
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
                 {participants.length === 0 ? 'Ninguém confirmou ainda' : `👥 ${participants.length} vão jogar`}
@@ -143,7 +182,7 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
             </div>
           )}
 
-          {/* AÇÃO: CONFIRMAR PRESENÇA */}
+          {/* ===== CONFIRMAR PRESENÇA ===== */}
           {event.status === 'confirmed' && !success && (
             <>
               {!showJoinForm ? (
@@ -157,7 +196,9 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
                 <div className="space-y-3 border border-gray-700/50 rounded-xl p-4 bg-[#161616]">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold text-gray-300">Confirmar presença</p>
-                    <button onClick={() => setShowJoinForm(false)} className="text-gray-600 hover:text-gray-400 text-sm">cancelar</button>
+                    <button onClick={() => setShowJoinForm(false)} className="text-gray-600 hover:text-gray-400 text-sm">
+                      cancelar
+                    </button>
                   </div>
                   <input
                     type="text"
@@ -192,6 +233,7 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
             </>
           )}
 
+          {/* ===== PENDENTE ===== */}
           {event.status === 'pending' && (
             <div className="text-center py-3 border border-yellow-500/20 bg-yellow-500/5 rounded-xl">
               <p className="text-yellow-400 text-sm font-medium">⏳ Aguardando confirmação do Rômulo</p>
@@ -199,13 +241,7 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
             </div>
           )}
 
-          {event.status === 'rejected' && (
-            <div className="text-center py-3 border border-red-500/20 bg-red-500/5 rounded-xl">
-              <p className="text-red-400 text-sm font-medium">❌ Rômulo não pode nesse horário</p>
-            </div>
-          )}
-
-          {/* SUCESSO */}
+          {/* ===== SUCESSO ===== */}
           {success && (
             <div className="text-center py-6">
               <div className="text-5xl mb-3">🎉</div>
@@ -213,6 +249,7 @@ export default function EventModal({ event, onClose, onRefresh }: Props) {
               <p className="text-gray-500 text-sm mt-1">Até lá! 🎮</p>
             </div>
           )}
+
         </div>
       </div>
     </div>

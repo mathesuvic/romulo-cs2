@@ -9,6 +9,7 @@ export interface CalendarEvent {
   created_by: string
   type: 'available' | 'suggested'
   status: 'pending' | 'confirmed' | 'rejected' | 'cancelled'
+  cancel_reason?: string | null
   created_at: string
   participants?: Participant[]
 }

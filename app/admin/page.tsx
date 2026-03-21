@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { CalendarEvent, Participant } from '@/types'
+import { CalendarEvent } from '@/types'
 
 const ADMIN_PASSWORD = 'romulo2025'
 const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez']
@@ -13,6 +13,20 @@ export default function AdminPage() {
   const [tab, setTab] = useState<'pending' | 'confirmed' | 'all'>('pending')
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [loading, setLoading] = useState(false)
+
+  // MODAL DE CANCELAMENTO
+  const [cancelModal, setCancelModal] = useState<{ open: boolean; eventId: string; eventTitle: string }>({
+    open: false, eventId: '', eventTitle: '',
+  })
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
+
+  // MODAL DE REJEIÇÃO
+  const [rejectModal, setRejectModal] = useState<{ open: boolean; eventId: string; eventTitle: string }>({
+    open: false, eventId: '', eventTitle: '',
+  })
+  const [rejectReason, setRejectReason] = useState('')
+  const [rejecting, setRejecting] = useState(false)
 
   useEffect(() => { if (authenticated) fetchEvents() }, [authenticated])
 
@@ -29,6 +43,44 @@ export default function AdminPage() {
 
   async function updateStatus(id: string, status: string) {
     await supabase.from('events').update({ status }).eq('id', id)
+    await fetchEvents()
+  }
+
+  // CANCELAMENTO
+  function openCancelModal(id: string, title: string) {
+    setCancelModal({ open: true, eventId: id, eventTitle: title })
+    setCancelReason('')
+  }
+
+  async function confirmCancel() {
+    if (!cancelReason.trim()) return
+    setCancelling(true)
+    await supabase
+      .from('events')
+      .update({ status: 'cancelled', cancel_reason: cancelReason.trim() })
+      .eq('id', cancelModal.eventId)
+    setCancelling(false)
+    setCancelModal({ open: false, eventId: '', eventTitle: '' })
+    setCancelReason('')
+    await fetchEvents()
+  }
+
+  // REJEIÇÃO
+  function openRejectModal(id: string, title: string) {
+    setRejectModal({ open: true, eventId: id, eventTitle: title })
+    setRejectReason('')
+  }
+
+  async function confirmReject() {
+    if (!rejectReason.trim()) return
+    setRejecting(true)
+    await supabase
+      .from('events')
+      .update({ status: 'rejected', cancel_reason: rejectReason.trim() })
+      .eq('id', rejectModal.eventId)
+    setRejecting(false)
+    setRejectModal({ open: false, eventId: '', eventTitle: '' })
+    setRejectReason('')
     await fetchEvents()
   }
 
@@ -93,6 +145,114 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
+
+      {/* ===== MODAL DE CANCELAMENTO ===== */}
+      {cancelModal.open && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[#1a1010] border border-red-900/50 rounded-2xl w-full max-w-md shadow-2xl">
+            <div className="p-5 border-b border-red-900/40 bg-gradient-to-r from-red-500/15 to-transparent">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center text-xl">
+                  🚫
+                </div>
+                <div>
+                  <h2 className="font-bold text-white text-lg">Cancelar evento</h2>
+                  <p className="text-red-400/70 text-sm truncate max-w-[260px]">{cancelModal.eventTitle}</p>
+                </div>
+              </div>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="text-sm text-gray-300 font-medium block mb-1">
+                  Justificativa <span className="text-red-400">*</span>
+                </label>
+                <p className="text-xs text-gray-500 mb-3">
+                  Essa mensagem ficará visível para todos os participantes.
+                </p>
+                <textarea
+                  value={cancelReason}
+                  onChange={e => setCancelReason(e.target.value)}
+                  placeholder="Ex: Tive um imprevisto, vou remarcar em breve..."
+                  className="w-full bg-[#111] border border-red-900/50 focus:border-red-500 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none transition-colors resize-none"
+                  rows={4}
+                  autoFocus
+                  maxLength={300}
+                />
+                <p className="text-xs text-gray-600 text-right mt-1">{cancelReason.length}/300</p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => { setCancelModal({ open: false, eventId: '', eventTitle: '' }); setCancelReason('') }}
+                  className="flex-1 py-3 border border-gray-700 hover:bg-gray-800 text-gray-400 rounded-xl text-sm font-medium transition-colors"
+                >
+                  Voltar
+                </button>
+                <button
+                  onClick={confirmCancel}
+                  disabled={cancelling || !cancelReason.trim()}
+                  className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold transition-colors"
+                >
+                  {cancelling ? '⏳ Cancelando...' : '🚫 Confirmar cancelamento'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== MODAL DE REJEIÇÃO ===== */}
+      {rejectModal.open && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[#1a1010] border border-red-900/50 rounded-2xl w-full max-w-md shadow-2xl">
+            <div className="p-5 border-b border-red-900/40 bg-gradient-to-r from-red-500/15 to-transparent">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center text-xl">
+                  ❌
+                </div>
+                <div>
+                  <h2 className="font-bold text-white text-lg">Rejeitar sugestão</h2>
+                  <p className="text-red-400/70 text-sm truncate max-w-[260px]">{rejectModal.eventTitle}</p>
+                </div>
+              </div>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="text-sm text-gray-300 font-medium block mb-1">
+                  Justificativa <span className="text-red-400">*</span>
+                </label>
+                <p className="text-xs text-gray-500 mb-3">
+                  Essa mensagem ficará visível para quem sugeriu o horário.
+                </p>
+                <textarea
+                  value={rejectReason}
+                  onChange={e => setRejectReason(e.target.value)}
+                  placeholder="Ex: Já tenho outro compromisso nesse horário..."
+                  className="w-full bg-[#111] border border-red-900/50 focus:border-red-500 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none transition-colors resize-none"
+                  rows={4}
+                  autoFocus
+                  maxLength={300}
+                />
+                <p className="text-xs text-gray-600 text-right mt-1">{rejectReason.length}/300</p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => { setRejectModal({ open: false, eventId: '', eventTitle: '' }); setRejectReason('') }}
+                  className="flex-1 py-3 border border-gray-700 hover:bg-gray-800 text-gray-400 rounded-xl text-sm font-medium transition-colors"
+                >
+                  Voltar
+                </button>
+                <button
+                  onClick={confirmReject}
+                  disabled={rejecting || !rejectReason.trim()}
+                  className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold transition-colors"
+                >
+                  {rejecting ? '⏳ Rejeitando...' : '❌ Confirmar rejeição'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* HEADER */}
       <header className="border-b border-gray-800 px-6 py-4 flex items-center justify-between sticky top-0 bg-[#0a0a0a] z-10">
@@ -165,9 +325,7 @@ export default function AdminPage() {
       <div className="p-6 max-w-4xl mx-auto space-y-3">
         {filtered.length === 0 ? (
           <div className="text-center py-16 text-gray-600">
-            <div className="text-5xl mb-4">
-              {tab === 'pending' ? '🎉' : '📅'}
-            </div>
+            <div className="text-5xl mb-4">{tab === 'pending' ? '🎉' : '📅'}</div>
             <p>{tab === 'pending' ? 'Nenhuma sugestão aguardando!' : 'Nenhum evento aqui.'}</p>
           </div>
         ) : (
@@ -175,13 +333,20 @@ export default function AdminPage() {
             <div
               key={event.id}
               className={`bg-[#111] border rounded-xl p-5 transition-all
-                ${event.status === 'pending' ? 'border-yellow-500/20' :
-                  event.status === 'confirmed' ? 'border-green-500/20' :
-                  'border-gray-800'}
+                ${event.status === 'cancelled'
+                  ? 'border-red-900/40 bg-[#1a1010]'
+                  : event.status === 'rejected'
+                    ? 'border-red-500/20 bg-[#1a1010]'
+                    : event.status === 'pending'
+                      ? 'border-yellow-500/20'
+                      : event.status === 'confirmed'
+                        ? 'border-green-500/20'
+                        : 'border-gray-800'}
               `}
             >
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="flex-1 min-w-0">
+
                   {/* BADGES */}
                   <div className="flex items-center gap-2 mb-2 flex-wrap">
                     <span className={`text-xs px-2 py-0.5 rounded-full border ${statusStyle[event.status]}`}>
@@ -196,17 +361,40 @@ export default function AdminPage() {
                     </span>
                   </div>
 
-                  <h3 className="font-bold text-white text-lg mb-1">{event.title}</h3>
+                  {/* TÍTULO */}
+                  <h3 className={`font-bold text-lg mb-1
+                    ${event.status === 'cancelled' || event.status === 'rejected' ? 'text-gray-400 line-through' : 'text-white'}
+                  `}>
+                    {event.title}
+                  </h3>
 
+                  {/* DATA / HORA */}
                   <div className="flex items-center gap-4 text-sm text-gray-400 flex-wrap">
                     <span>📅 {formatDate(event.date)}</span>
-                    <span>🕐 {event.time.substring(0,5)}</span>
-                    <span>⏱️ {event.duration}min</span>
-                    {event.type === 'suggested' && <span>por <strong className="text-white">{event.created_by}</strong></span>}
+                    <span>🕐 {event.time.substring(0,5)}{event.end_time ? ` - ${event.end_time.substring(0,5)}` : ''}</span>
+                    {event.type === 'suggested' && (
+                      <span>por <strong className="text-white">{event.created_by}</strong></span>
+                    )}
                   </div>
 
+                  {/* DESCRIÇÃO */}
                   {event.description && (
                     <p className="text-gray-500 text-sm mt-2 italic">"{event.description}"</p>
+                  )}
+
+                  {/* JUSTIFICATIVA (cancelamento ou rejeição) */}
+                  {(event.status === 'cancelled' || event.status === 'rejected') && event.cancel_reason && (
+                    <div className="mt-3 flex items-start gap-2 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3">
+                      <span className="text-red-400 text-sm mt-0.5">
+                        {event.status === 'cancelled' ? '🚫' : '❌'}
+                      </span>
+                      <div>
+                        <p className="text-xs text-red-400/70 font-semibold uppercase tracking-wider mb-0.5">
+                          {event.status === 'cancelled' ? 'Motivo do cancelamento' : 'Motivo da rejeição'}
+                        </p>
+                        <p className="text-sm text-red-300">{event.cancel_reason}</p>
+                      </div>
+                    </div>
                   )}
 
                   {/* PARTICIPANTES */}
@@ -233,7 +421,7 @@ export default function AdminPage() {
                         ✅ Confirmar
                       </button>
                       <button
-                        onClick={() => updateStatus(event.id, 'rejected')}
+                        onClick={() => openRejectModal(event.id, event.title)}
                         className="bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-400 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
                       >
                         ❌ Rejeitar
@@ -242,8 +430,8 @@ export default function AdminPage() {
                   )}
                   {event.status === 'confirmed' && (
                     <button
-                      onClick={() => updateStatus(event.id, 'cancelled')}
-                      className="bg-gray-500/10 border border-gray-500/30 hover:bg-gray-500/20 text-gray-400 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
+                      onClick={() => openCancelModal(event.id, event.title)}
+                      className="bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-400 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
                     >
                       🚫 Cancelar
                     </button>

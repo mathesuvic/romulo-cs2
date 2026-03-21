@@ -173,7 +173,7 @@ export default function Home() {
                       w-7 h-7 flex items-center justify-center rounded-full text-sm font-medium
                       ${today ? 'bg-orange-500 text-white font-bold' :
                         isWeekend ? 'text-gray-400' : 'text-gray-300'}
-                      group-hover:${!today ? 'bg-gray-700' : ''}
+                      group-hover:${!today ? 'bg-red-900/80' : ''}
                     `}>
                       {date.getDate()}
                     </span>
@@ -198,7 +198,7 @@ export default function Home() {
                             : event.status === 'confirmed'
                               ? 'bg-green-600 text-white hover:bg-green-500'
                               : event.status === 'rejected'
-                                ? 'bg-gray-700 text-gray-400 line-through'
+                                ? 'bg-red-900/60 text-red-400 line-through'
                                 : 'bg-blue-600 text-white hover:bg-blue-500'}
                       `}
                       >
@@ -234,7 +234,7 @@ export default function Home() {
             Confirmado
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm bg-gray-700 inline-block" />
+            <span className="w-3 h-3 rounded-sm bg-red-900/80 inline-block" />
             Rejeitado
           </span>
         </div>

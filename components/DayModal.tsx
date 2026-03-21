@@ -16,10 +16,35 @@ const WEEKDAYS = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quint
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
   'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']
 
+// Calcula duração em minutos entre dois horários "HH:MM"
+function calcDuration(start: string, end: string): number {
+  if (!start || !end) return 0
+  const [sh, sm] = start.split(':').map(Number)
+  const [eh, em] = end.split(':').map(Number)
+  const diff = (eh * 60 + em) - (sh * 60 + sm)
+  return diff > 0 ? diff : 0
+}
+
+// Formata duração em texto legível
+function formatDuration(minutes: number): string {
+  if (minutes <= 0) return ''
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m}min`
+  if (m === 0) return `${h}h`
+  return `${h}h ${m}min`
+}
+
 export default function DayModal({ date, events, onClose, onEventClick, onRefresh }: Props) {
   const [showForm, setShowForm] = useState(false)
   const [isRomulo, setIsRomulo] = useState<boolean | null>(null)
-  const [form, setForm] = useState({ title: '', time: '', duration: '60', description: '', name: '' })
+  const [form, setForm] = useState({
+    title: '',
+    time: '',
+    end_time: '',
+    description: '',
+    name: ''
+  })
   const [saving, setSaving] = useState(false)
 
   const isPast = () => {
@@ -27,9 +52,14 @@ export default function DayModal({ date, events, onClose, onEventClick, onRefres
     return date < today
   }
 
+  const duration = calcDuration(form.time, form.end_time)
+  const durationText = formatDuration(duration)
+  const endTimeInvalid = form.time && form.end_time && duration <= 0
+
   async function handleSave() {
-    if (!form.title || !form.time) return
+    if (!form.title || !form.time || !form.end_time) return
     if (!isRomulo && !form.name) return
+    if (duration <= 0) return
     setSaving(true)
 
     const y = date.getFullYear()
@@ -41,7 +71,8 @@ export default function DayModal({ date, events, onClose, onEventClick, onRefres
       title: form.title,
       date: dateStr,
       time: form.time,
-      duration: parseInt(form.duration),
+      end_time: form.end_time,
+      duration: duration,
       description: form.description || null,
       created_by: isRomulo ? 'romulo' : form.name,
       type: isRomulo ? 'available' : 'suggested',
@@ -51,7 +82,7 @@ export default function DayModal({ date, events, onClose, onEventClick, onRefres
     setSaving(false)
     setShowForm(false)
     setIsRomulo(null)
-    setForm({ title: '', time: '', duration: '60', description: '', name: '' })
+    setForm({ title: '', time: '', end_time: '', description: '', name: '' })
     onRefresh()
   }
 
@@ -100,19 +131,22 @@ export default function DayModal({ date, events, onClose, onEventClick, onRefres
                   key={event.id}
                   onClick={() => onEventClick(event)}
                   className={`w-full text-left p-4 rounded-xl border transition-all hover:scale-[1.01]
-                    ${event.type === 'available'
-                      ? 'border-orange-500/30 bg-orange-500/5 hover:bg-orange-500/10'
-                      : 'border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/10'}
+                    ${event.status === 'cancelled'
+                      ? 'border-red-500/30 bg-red-500/5 hover:bg-red-500/10'
+                      : event.type === 'available'
+                        ? 'border-orange-500/30 bg-orange-500/5 hover:bg-orange-500/10'
+                        : 'border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/10'}
                   `}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-sm font-semibold text-white truncate">{event.title}</span>
+                        <span className={`text-sm font-semibold truncate ${event.status === 'cancelled' ? 'text-gray-400 line-through' : 'text-white'}`}>
+                          {event.title}
+                        </span>
                       </div>
                       <div className="flex items-center gap-3 text-xs text-gray-400">
-                        <span>🕐 {event.time.substring(0,5)}</span>
-                        <span>⏱️ {event.duration}min</span>
+                        <span>🕐 {event.time.substring(0,5)}{event.end_time ? ` - ${event.end_time.substring(0,5)}` : ''}</span>
                         <span>{event.type === 'available' ? '👑 Rômulo' : `👤 ${event.created_by}`}</span>
                       </div>
                       {(event.participants?.length ?? 0) > 0 && (
@@ -195,9 +229,10 @@ export default function DayModal({ date, events, onClose, onEventClick, onRefres
                         className="w-full bg-[#111] border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 transition-colors"
                       />
 
+                      {/* HORÁRIO INÍCIO E FIM */}
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="text-xs text-gray-600 mb-1 block">Horário *</label>
+                          <label className="text-xs text-gray-600 mb-1 block">Início *</label>
                           <input
                             type="time"
                             value={form.time}
@@ -206,20 +241,30 @@ export default function DayModal({ date, events, onClose, onEventClick, onRefres
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-gray-600 mb-1 block">Duração</label>
-                          <select
-                            value={form.duration}
-                            onChange={e => setForm({...form, duration: e.target.value})}
-                            className="w-full bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500 transition-colors"
-                          >
-                            <option value="30">30 min</option>
-                            <option value="60">1 hora</option>
-                            <option value="90">1h 30min</option>
-                            <option value="120">2 horas</option>
-                            <option value="180">3 horas</option>
-                          </select>
+                          <label className="text-xs text-gray-600 mb-1 block">Fim *</label>
+                          <input
+                            type="time"
+                            value={form.end_time}
+                            onChange={e => setForm({...form, end_time: e.target.value})}
+                            className={`w-full bg-[#111] border rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none transition-colors
+                              ${endTimeInvalid ? 'border-red-500 focus:border-red-500' : 'border-gray-700 focus:border-orange-500'}
+                            `}
+                          />
                         </div>
                       </div>
+
+                      {/* FEEDBACK DE DURAÇÃO */}
+                      {form.time && form.end_time && (
+                        <div className={`text-xs px-3 py-2 rounded-lg text-center
+                          ${endTimeInvalid
+                            ? 'bg-red-500/10 text-red-400 border border-red-500/20'
+                            : 'bg-orange-500/10 text-orange-400 border border-orange-500/20'}
+                        `}>
+                          {endTimeInvalid
+                            ? '⚠️ Horário de fim deve ser depois do início'
+                            : `⏱️ Duração: ${durationText}`}
+                        </div>
+                      )}
 
                       <textarea
                         placeholder="Descrição (opcional)"
@@ -231,7 +276,7 @@ export default function DayModal({ date, events, onClose, onEventClick, onRefres
 
                       <button
                         onClick={handleSave}
-                        disabled={saving || !form.title || !form.time || (!isRomulo && !form.name)}
+                        disabled={saving || !form.title || !form.time || !form.end_time || duration <= 0 || (!isRomulo && !form.name)}
                         className="w-full py-3 bg-orange-500 hover:bg-orange-600 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl text-sm font-bold transition-colors"
                       >
                         {saving ? '⏳ Salvando...' : isRomulo ? '✅ Criar horário disponível' : '📨 Sugerir horário'}

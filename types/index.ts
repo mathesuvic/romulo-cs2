@@ -3,6 +3,7 @@ export interface CalendarEvent {
   title: string
   date: string
   time: string
+  end_time?: string | null
   duration: number
   description?: string
   created_by: string

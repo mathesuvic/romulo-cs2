@@ -190,15 +190,17 @@ export default function Home() {
                         onClick={(e) => handleEventClick(e, event)}
                         title={event.title}
                         className={`
-                          text-xs px-1.5 py-0.5 rounded-md truncate font-medium cursor-pointer transition-all
-                          ${event.type === 'available'
+                        text-xs px-1.5 py-0.5 rounded-md truncate font-medium cursor-pointer transition-all
+                        ${event.status === 'cancelled'
+                          ? 'bg-red-800/80 text-red-300 line-through hover:bg-red-800'
+                          : event.type === 'available'
                             ? 'bg-orange-500 text-white hover:bg-orange-400'
                             : event.status === 'confirmed'
                               ? 'bg-green-600 text-white hover:bg-green-500'
                               : event.status === 'rejected'
                                 ? 'bg-gray-700 text-gray-400 line-through'
                                 : 'bg-blue-600 text-white hover:bg-blue-500'}
-                        `}
+                      `}
                       >
                         {event.time.substring(0,5)} {event.title}
                       </div>
